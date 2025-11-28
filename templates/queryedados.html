@@ -1,0 +1,285 @@
+<style>
+    #query-container {
+        display: flex;
+        gap: 20px;
+        height: 500px; /* Or some other appropriate height */
+    }
+    #query-result {
+        max-height: 500px;
+        overflow: auto;
+        border: 1px solid #ccc;
+        padding: 10px;
+        background: #fafafa;
+    }
+    #query-result table {
+        width: 100%;
+    }
+    .gutter {
+        background-color: #eee;
+        background-repeat: no-repeat;
+        background-position: 50%;
+    }
+    .gutter.gutter-horizontal {
+        background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAeCAYAAADkftS9AAAAIklEQVQoU2M4c+bM/5+BgeEzkA2g8xGjClAXKFWgugEBACH5sSmLoP2KAAAAAElFTkSuQmCC');
+        cursor: col-resize;
+    }
+</style>
+
+<div class="mt-3">
+    <h4>Gerenciar Queries</h4>
+
+    <div id="query-container">
+
+        <!-- LADO ESQUERDO – EDITOR -->
+        <div id="query-editor">
+            
+            <div class="mb-3">
+                <label class="form-label">Nome da Query</label>
+                <input type="text" id="q-name" class="form-control">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">SQL</label>
+                <div id="q-sql"></div>
+            </div>
+
+            <button class="btn btn-primary" onclick="salvarQuery()">Salvar</button>
+            <button class="btn btn-danger" onclick="deletarQuery()">Excluir</button>
+            <button class="btn btn-success" onclick="executarQuery()">Executar</button>
+
+            <div id="q-message" class="mt-3"></div>
+
+            <h5 class="mt-4">Queries Salvas</h5>
+            <ul id="query-list"></ul>
+
+        </div>
+
+        <!-- LADO DIREITO – RESULTADO -->
+        <div id="query-result">
+            <h5>Resultado</h5>
+            <div id="query-output"></div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal de Confirmação de Exclusão -->
+<div class="modal fade" id="delete-confirm-modal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Confirmar Exclusão</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                Tem certeza de que deseja excluir a query "<span id="query-to-delete-name"></span>"?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" onclick="confirmDelete()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let sqlEditor;
+let split;
+
+
+document.addEventListener('DOMContentLoaded', function () {
+    const dadosTab = document.getElementById('dados-tab');
+    if (dadosTab && dadosTab.classList.contains('active')) {
+        initializeLayout();
+    } else if(dadosTab) {
+        dadosTab.addEventListener('shown.bs.tab', initializeLayout, { once: true });
+    }
+});
+
+function initializeLayout() {
+    if (!sqlEditor) {
+        sqlEditor = CodeMirror(document.getElementById('q-sql'), {
+            mode: 'text/x-sql',
+            theme: 'dracula',
+            lineNumbers: true,
+            autofocus: true
+        });
+    }
+    if (!split) {
+        split = Split(['#query-editor', '#query-result'], {
+            sizes: [45, 55],
+            minSize: 200,
+            gutterSize: 20,
+            cursor: 'col-resize'
+        });
+    }
+}
+
+function atualizarLista(queries) {
+    const ul = document.getElementById("query-list");
+    ul.innerHTML = "";
+    queries.forEach(q => {
+        const li = document.createElement("li");
+        li.innerHTML = `<a href="#" onclick="carregarQuery('${q.name}')">${q.name}</a>`;
+        ul.appendChild(li);
+    });
+}
+
+function listarQueries() {
+    fetch("/api/query/list", {
+        headers: { "Authorization": "Bearer " + token }
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.success) atualizarLista(res.queries);
+    });
+}
+
+function carregarQuery(name) {
+    fetch("/api/query/list", {
+        headers: { "Authorization": "Bearer " + token }
+    })
+    .then(r => r.json())
+    .then(res => {
+        const q = res.queries.find(item => item.name === name);
+        if (!q) return;
+        document.getElementById("q-name").value = q.name;
+        if(sqlEditor) {
+            sqlEditor.setValue(q.sql);
+        }
+    });
+}
+
+function salvarQuery() {
+    const payload = {
+        name: document.getElementById("q-name").value,
+        sql: sqlEditor.getValue()
+    };
+
+    fetch("/api/query/save", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+        const msg = document.getElementById("q-message");
+        if (res.success) {
+            msg.innerHTML = `<div class="alert alert-success">${res.message}</div>`;
+            atualizarLista(res.queries);
+        } else {
+            msg.innerHTML = `<div class="alert alert-danger">${res.message}</div>`;
+        }
+    });
+}
+
+let deleteModal;
+let queryNameToDelete;
+
+document.addEventListener('DOMContentLoaded', function () {
+    deleteModal = new bootstrap.Modal(document.getElementById('delete-confirm-modal'));
+    const dadosTab = document.getElementById('dados-tab');
+    if (dadosTab && dadosTab.classList.contains('active')) {
+        initializeLayout();
+    } else if(dadosTab) {
+        dadosTab.addEventListener('shown.bs.tab', initializeLayout, { once: true });
+    }
+});
+
+function deletarQuery() {
+    queryNameToDelete = document.getElementById("q-name").value;
+    if (!queryNameToDelete) {
+        const msg = document.getElementById("q-message");
+        msg.innerHTML = `<div class="alert alert-warning">Selecione uma query para excluir.</div>`;
+        return;
+    }
+    document.getElementById("query-to-delete-name").textContent = queryNameToDelete;
+    deleteModal.show();
+}
+
+function confirmDelete() {
+    fetch("/api/query/delete", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ name: queryNameToDelete })
+    })
+    .then(r => r.json())
+    .then(res => {
+        const msg = document.getElementById("q-message");
+        if (res.success) {
+            msg.innerHTML = `<div class="alert alert-success">${res.message}</div>`;
+            document.getElementById("q-name").value = '';
+            sqlEditor.setValue('');
+            atualizarLista(res.queries);
+        } else {
+            msg.innerHTML = `<div class="alert alert-danger">${res.message}</div>`;
+        }
+    });
+    deleteModal.hide();
+}
+
+function executarQuery() {
+    const sql = sqlEditor.getValue();
+
+    fetch("/api/query/execute", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ sql })
+    })
+    .then(r => r.json())
+    .then(res => {
+        const out = document.getElementById("query-output");
+
+        // Limpa a saída anterior e destrói a tabela de dados se existir
+        if ($.fn.DataTable.isDataTable('#query-results-table')) {
+            $('#query-results-table').DataTable().destroy();
+        }
+        out.innerHTML = '';
+
+        if (!res.success) {
+            out.innerHTML = `<div class="alert alert-danger">${res.message}</div>`;
+            return;
+        }
+
+        // Gerar tabela HTML com um ID
+        let html = "<table id='query-results-table' class='table table-sm table-striped' style='width:100%'><thead><tr>";
+
+        res.columns.forEach(col => {
+            html += `<th>${col}</th>`;
+        });
+
+        html += "</tr></thead><tbody>";
+
+        res.data.forEach(row => {
+            html += "<tr>";
+            row.forEach(c => html += `<td>${c}</td>`);
+            html += "</tr>";
+        });
+
+        html += "</tbody></table>";
+        out.innerHTML = html;
+
+        // Inicializar DataTables
+        $('#query-results-table').DataTable({
+            responsive: true,
+            pageLength: 10,
+            lengthMenu: [10, 25, 50, 100],
+            language: {
+                url: '//cdn.datatables.net/plug-ins/1.11.5/i18n/pt-BR.json'
+            }
+        });
+    });
+}
+
+listarQueries(); // carrega queries ao abrir a aba
+</script>
+

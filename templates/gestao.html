@@ -1,0 +1,227 @@
+<div class="container mt-3">
+
+    <h4 class="mb-3">Gestão de Envios</h4>
+
+    <!-- FILTROS -->
+    <div class="card mb-4">
+        <div class="card-header">Filtros</div>
+        <div class="card-body row g-3">
+
+            <div class="col-md-3">
+                <label class="form-label">Data Inicial</label>
+                <input type="date" id="g_data_ini" class="form-control">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Data Final</label>
+                <input type="date" id="g_data_fim" class="form-control">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Código Cliente</label>
+                <input type="text" id="g_cod_cliente" class="form-control">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Nome Cliente</label>
+                <input type="text" id="g_nome_cliente" class="form-control">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">CPF Cliente</label>
+                <input type="text" id="g_cpf_cliente" class="form-control">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select id="g_status" class="form-control">
+                    <option value="">Todos</option>
+                    <option value="enviado">Enviado</option>
+                    <option value="pendente">Não enviado</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">&nbsp;</label>
+                <button class="btn btn-primary w-100" onclick="buscarHistorico()">Buscar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESULTADOS -->
+    <div class="card mb-4">
+        <div class="card-header">Resultados</div>
+        <div class="card-body">
+
+            <table class="table table-striped" id="tabela_historico">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Data</th>
+                    <th>Cliente</th>
+                    <th>CPF</th>
+                    <th>Mensagem</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                    <!-- resultados via JS -->
+                </tbody>
+            </table>
+
+        </div>
+    </div>
+
+    <hr>
+
+    <!-- LISTA NEGATIVA -->
+    <h4 class="mb-3">Lista Negativa (Clientes/Parcelas Bloqueados)</h4>
+
+    <div class="card mb-4">
+        <div class="card-body row g-3">
+
+            <div class="col-md-3">
+                <label class="form-label">Código Cliente</label>
+                <input type="text" id="neg_cod_cliente" class="form-control">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Número Parcela (opcional)</label>
+                <input type="text" id="neg_parcela" class="form-control">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">&nbsp;</label>
+                <button class="btn btn-danger w-100" onclick="adicionarListaNegativa()">Adicionar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LISTA NEGATIVA TABLE -->
+    <div class="card mb-4">
+        <div class="card-header">Itens da Lista Negativa</div>
+        <div class="card-body">
+
+            <table class="table table-bordered" id="tabela_negativa">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Código Cliente</th>
+                    <th>Parcela</th>
+                    <th>Ações</th>
+                </tr>
+                </thead>
+                <tbody>
+                    <!-- via JS -->
+                </tbody>
+            </table>
+
+        </div>
+    </div>
+
+</div>
+
+
+<script>
+/* ---------------------------
+   BUSCAR HISTÓRICO
+----------------------------*/
+function buscarHistorico() {
+
+    const payload = {
+        data_ini: document.getElementById('g_data_ini').value,
+        data_fim: document.getElementById('g_data_fim').value,
+        cod_cliente: document.getElementById('g_cod_cliente').value,
+        nome_cliente: document.getElementById('g_nome_cliente').value,
+        cpf_cliente: document.getElementById('g_cpf_cliente').value,
+        status: document.getElementById('g_status').value
+    };
+
+    fetch('/api/gestao/historico', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+        const tbody = document.querySelector('#tabela_historico tbody');
+        tbody.innerHTML = '';
+
+        res.data.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${row.id}</td>
+                <td>${row.data_envio}</td>
+                <td>${row.cliente}</td>
+                <td>${row.cpf}</td>
+                <td>${row.mensagem}</td>
+                <td>${row.status}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    });
+}
+
+/* ---------------------------
+   LISTA NEGATIVA - ADICIONAR
+----------------------------*/
+function adicionarListaNegativa() {
+    const cod = document.getElementById('neg_cod_cliente').value;
+    const parcela = document.getElementById('neg_parcela').value;
+
+    fetch('/api/gestao/lista_negativa/adicionar', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ cod_cliente: cod, parcela })
+    })
+    .then(r => r.json())
+    .then(res => {
+        alert(res.message);
+        carregarListaNegativa();
+    });
+}
+
+/* ---------------------------
+   LISTA NEGATIVA - CARREGAR
+----------------------------*/
+function carregarListaNegativa() {
+    fetch('/api/gestao/lista_negativa')
+    .then(r => r.json())
+    .then(res => {
+        const tbody = document.querySelector('#tabela_negativa tbody');
+        tbody.innerHTML = '';
+
+        res.data.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${row.id}</td>
+                <td>${row.cod_cliente}</td>
+                <td>${row.parcela ?? '-'}</td>
+                <td>
+                    <button class="btn btn-sm btn-danger" onclick="removerNegativo(${row.id})">Remover</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    });
+}
+
+/* ---------------------------
+   LISTA NEGATIVA - REMOVER
+----------------------------*/
+function removerNegativo(id) {
+    fetch('/api/gestao/lista_negativa/remover', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ id })
+    })
+    .then(r => r.json())
+    .then(res => {
+        alert(res.message);
+        carregarListaNegativa();
+    });
+}
+
+/* Carrega tabela ao abrir aba */
+document.addEventListener("DOMContentLoaded", carregarListaNegativa);
+</script>

@@ -1,0 +1,122 @@
+<div class="container mt-3">
+
+    <h4>Configuração do Banco de Dados SQL Server</h4>
+
+    <!-- LINKS ODBC (sem textos longos) -->
+    <div class="alert alert-info mt-3">
+
+        <h5>Drivers ODBC para SQL Server</h5>
+
+        <p>Instale um driver ODBC compatível com SQL Server antes de testar a conexão.</p>
+
+        <ul>
+            <li>
+                <a href="https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server" target="_blank">
+                    Página oficial de download dos Drivers ODBC (Microsoft)
+                </a>
+            </li>
+
+            <li>
+                <a href="https://go.microsoft.com/fwlink/?linkid=2223323" target="_blank">
+                    🔗 Download – ODBC Driver 18 (Windows)
+                </a>
+            </li>
+
+            <li>
+                <a href="https://go.microsoft.com/fwlink/?linkid=2215295" target="_blank">
+                    🔗 Download – ODBC Driver 17 (Windows)
+                </a>
+            </li>
+        </ul>
+
+    </div>
+
+    <!-- FORMULÁRIO DE CONFIGURAÇÃO -->
+    <div class="card mt-3">
+        <div class="card-body">
+
+            <h5>Parâmetros de Conexão</h5>
+
+            <div class="mb-3">
+                <label class="form-label">Servidor</label>
+                <input type="text" id="cfg-server" class="form-control" placeholder="Ex.: 192.168.1.10\SQLEXPRESS">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Database</label>
+                <input type="text" id="cfg-database" class="form-control" placeholder="Nome do banco">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Usuário</label>
+                <input type="text" id="cfg-username" class="form-control" placeholder="Usuário SQL">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Senha</label>
+                <input type="password" id="cfg-password" class="form-control" placeholder="Senha SQL">
+            </div>
+
+            <button class="btn btn-primary" onclick="testarConexaoSQL()">Testar Conexão</button>
+            <button class="btn btn-success" onclick="salvarConexaoSQL()">Salvar Configuração</button>
+
+            <div id="cfg-message" class="mt-3"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+function testarConexaoSQL() {
+    const payload = {
+        server: document.getElementById("cfg-server").value,
+        database: document.getElementById("cfg-database").value,
+        username: document.getElementById("cfg-username").value,
+        password: document.getElementById("cfg-password").value
+    };
+
+    fetch("/api/sqlserver/test", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + (token || "")
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+        const div = document.getElementById("cfg-message");
+        if (res.success) {
+            div.innerHTML = `<div class="alert alert-success">Conexão bem-sucedida!</div>`;
+        } else {
+            div.innerHTML = `<div class="alert alert-danger">${res.message}</div>`;
+        }
+    });
+}
+
+function salvarConexaoSQL() {
+    const payload = {
+        server: document.getElementById("cfg-server").value,
+        database: document.getElementById("cfg-database").value,
+        username: document.getElementById("cfg-username").value,
+        password: document.getElementById("cfg-password").value
+    };
+
+    fetch("/api/sqlserver/config", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + (token || "")
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+        const div = document.getElementById("cfg-message");
+        if (res.success) {
+            div.innerHTML = `<div class="alert alert-success">Configuração salva com sucesso!</div>`;
+        } else {
+            div.innerHTML = `<div class="alert alert-danger">${res.message}</div>`;
+        }
+    });
+}
+</script>

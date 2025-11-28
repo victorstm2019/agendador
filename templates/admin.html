@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel Administrador</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="#">Administrador</a>
+  </div>
+</nav>
+
+<div class="container mt-4">
+    <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#config">Configuração</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#dados">Dados</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#mensagens">Mensagens</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#gestao">Gestão</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#historico">Histórico</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#logs">Logs</button>
+        </li>
+    </ul>
+
+    <div class="tab-content mt-3">
+        <!-- CONFIGURAÇÃO -->
+        <div class="tab-pane fade show active" id="config">
+            <ul class="nav nav-pills mb-3">
+                <li class="nav-item">
+                    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#sqlserver-config">SQL Server</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#wapi-config">W-API</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#admin-config">Admin</button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- SQL SERVER CONFIG -->
+                <div class="tab-pane fade show active" id="sqlserver-config">
+                    <h5>Configuração SQL Server</h5>
+                    <div class="mb-3">
+                        <label class="form-label">Server</label>
+                        <input type="text" class="form-control" id="sqlserver_server" placeholder="localhost\SQLEXPRESS">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Database</label>
+                        <input type="text" class="form-control" id="sqlserver_database" placeholder="AgendadorDB">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input type="text" class="form-control" id="sqlserver_username" placeholder="sa">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-control" id="sqlserver_password">
+                    </div>
+                    <button class="btn btn-info" onclick="testSQLServerConnection()">Testar Conexão</button>
+                    <button class="btn btn-success" onclick="saveSQLServerConfig()">Salvar</button>
+                    <div id="sqlserver-status" class="mt-3"></div>
+                </div>
+
+                <!-- W-API CONFIG -->
+                <div class="tab-pane fade" id="wapi-config">
+                    <h5>Configuração W-API</h5>
+                    <div class="mb-3">
+                        <label class="form-label">URL</label>
+                        <input type="url" class="form-control" id="wapi_url" placeholder="https://api.example.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">API Key</label>
+                        <input type="password" class="form-control" id="wapi_api_key">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Timeout (segundos)</label>
+                        <input type="number" class="form-control" id="wapi_timeout" value="10">
+                    </div>
+                    <button class="btn btn-info" onclick="testWAPIConnection()">Testar Conexão</button>
+                    <button class="btn btn-success" onclick="saveWAPIConfig()">Salvar</button>
+                    <div id="wapi-status" class="mt-3"></div>
+                </div>
+
+                <!-- ADMIN CONFIG -->
+                <div class="tab-pane fade" id="admin-config">
+                    <h5>Upload de Arquivos</h5>
+                    <input type="file" id="fileInput" class="form-control mb-2" accept="image/*">
+                    <button class="btn btn-primary" onclick="uploadFile()">Fazer Upload</button>
+                    <div id="upload-status" class="mt-2"></div>
+                    <h6 class="mt-4">Arquivos Enviados:</h6>
+                    <div id="upload-list" class="row"></div>
+                    
+                    <hr>
+                    <h5>Redefinir senha Admin</h5>
+                    <button class="btn btn-warning" onclick="resetAdminPassword()">Redefinir para padrão</button>
+                    <hr>
+                    <h5>Gerenciar usuários</h5>
+                    <input type="text" id="newUser" placeholder="Nome do usuário" class="form-control mb-2">
+                    <button class="btn btn-success" onclick="createUser()">Criar Usuário</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- DADOS / QUERY -->
+        <div class="tab-pane fade" id="dados">
+            <h5>Gerenciador de Queries SQL</h5>
+            <div class="row mb-4">
+                <div class="col-md-8">
+                    <label class="form-label">Escrever/Editar Query SQL</label>
+                    <textarea id="query_sql" class="form-control" rows="6" placeholder="SELECT * FROM tabela WHERE ..."></textarea>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Nome da Query</label>
+                    <input type="text" id="query_name" class="form-control mb-2" placeholder="Ex: Clientes Ativos">
+                    <button class="btn btn-primary w-100 mb-2" onclick="executeQuery()">Executar Query</button>
+                    <button class="btn btn-success w-100 mb-2" onclick="saveQuery()">Salvar Query</button>
+                    <button class="btn btn-secondary w-100" onclick="clearQuery()">Limpar</button>
+                    <div id="query-status" class="mt-3"></div>
+                </div>
+            </div>
+            <hr>
+            <h5>Queries Salvas</h5>
+            <div id="saved-queries-list" class="mb-3">
+                <p class="text-muted">Carregando queries...</p>
+            </div>
+            <hr>
+            <h5>Resultados</h5>
+            <div id="query-results" class="table-responsive">
+                <p class="text-muted">Nenhuma query executada</p>
+            </div>
+        </div>
+
+        <!-- MENSAGENS -->
+        <div class="tab-pane fade" id="mensagens">
+            <h5>Envio e histórico de mensagens</h5>
+            <p class="text-muted">Funcionalidade não implementada</p>
+        </div>
+
+        <!-- GESTÃO -->
+        <div class="tab-pane fade" id="gestao">
+            <h5>Gestão geral do sistema</h5>
+            <p class="text-muted">Funcionalidade não implementada</p>
+        </div>
+
+        <!-- HISTÓRICO -->
+        <div class="tab-pane fade" id="historico">
+            <h5>Histórico de operações</h5>
+            <p class="text-muted">Funcionalidade não implementada</p>
+        </div>
+
+        <!-- LOGS -->
+        <div class="tab-pane fade" id="logs">
+            <h5>Logs do sistema</h5>
+            <p class="text-muted">Funcionalidade não implementada</p>
+        </div>
+    </div>
+</div>
+
+<script>
+const token = localStorage.getItem('token');
+console.log('Token:', token ? 'presente' : 'FALTA');
+
+if(!token){
+    setTimeout(() => { window.location.href = '/'; }, 1000);
+}
+
+async function testSQLServerConnection(){
+    const server = document.getElementById('sqlserver_server').value;
+    const database = document.getElementById('sqlserver_database').value;
+    const username = document.getElementById('sqlserver_username').value;
+    const password = document.getElementById('sqlserver_password').value;
+    
+    if(!server || !database){
+        alert('Server e Database obrigatórios');
+        return;
+    }
+    
+    try {
+        const res = await axios.post('/api/sqlserver/test', 
+            { server, database, username, password },
+            { headers: { Authorization: `Bearer ${token}` }}
+        );
+        document.getElementById('sqlserver-status').innerHTML = `<div class="alert alert-success">${res.data.message}</div>`;
+    } catch(err) {
+        document.getElementById('sqlserver-status').innerHTML = `<div class="alert alert-danger">${err.response?.data?.message || 'Erro'}</div>`;
+    }
+}
+
+async function saveSQLServerConfig(){
+    const server = document.getElementById('sqlserver_server').value;
+    const database = document.getElementById('sqlserver_database').value;
+    const username = document.getElementById('sqlserver_username').value;
+    const password = document.getElementById('sqlserver_password').value;
+    
+    if(!server || !database){
+        alert('Server e Database obrigatórios');
+        return;
+    }
+    
+    try {
+        const res = await axios.post('/api/sqlserver/config', 
+            { server, database, username, password },
+            { headers: { Authorization: `Bearer ${token}` }}
+        );
+        document.getElementById('sqlserver-status').innerHTML = `<div class="alert alert-success">Salvo!</div>`;
+    } catch(err) {
+        document.getElementById('sqlserver-status').innerHTML = `<div class="alert alert-danger">${err.response?.data?.message || 'Erro'}</div>`;
+    }
+}
+
+async function testWAPIConnection(){
+    const url = document.getElementById('wapi_url').value;
+    const api_key = document.getElementById('wapi_api_key').value;
+    const timeout = document.getElementById('wapi_timeout').value;
+    
+    if(!url){
+        alert('URL obrigatória');
+        return;
+    }
+    
+    try {
+        const res = await axios.post('/api/wapi/test', 
+            { url, api_key, timeout: parseInt(timeout) },
+            { headers: { Authorization: `Bearer ${token}` }}
+        );
+        document.getElementById('wapi-status').innerHTML = `<div class="alert alert-success">${res.data.message}</div>`;
+    } catch(err) {
+        document.getElementById('wapi-status').innerHTML = `<div class="alert alert-danger">${err.response?.data?.message || 'Erro'}</div>`;
+    }
+}
+
+async function saveWAPIConfig(){
+    const url = document.getElementById('wapi_url').value;
+    const api_key = document.getElementById('wapi_api_key').value;
+    const timeout = document.getElementById('wapi_timeout').value;
+    
+    if(!url){
+        alert('URL obrigatória');
+        return;
+    }
+    
+    try {
+        const res = await axios.post('/api/wapi/config', 
+            { url, api_key, timeout: parseInt(timeout) },
+            { headers: { Authorization: `Bearer ${token}` }}
+        );
+        document.getElementById('wapi-status').innerHTML = `<div class="alert alert-success">Salvo!</div>`;
+    } catch(err) {
+        document.getElementById('wapi-status').innerHTML = `<div class="alert alert-danger">${err.response?.data?.message || 'Erro'}</div>`;
+    }
+}
+
+async function executeQuery(){
+    const sql = document.getElementById('query_sql').value.trim();
+    if(!sql){ alert('Digite SQL'); return; }
+    
+    try {
+        document.getElementById('query-status').innerHTML = '<div class="alert alert-info">Executando...</div>';
+        const res = await axios.post('/api/query/execute', 
+            { sql },
+            { headers: { Authorization: `Bearer ${token}` }}
+        );
+        
+        if(res.data.success){
+            document.getElementById('query-status').innerHTML = `<div class="alert alert-success">${res.data.row_count} linha(s)</div>`;
+            displayResults(res.data.columns, res.data.data);
+        }
+    } catch(err) {
+        document.getElementById('query-status').innerHTML = `<div class="alert alert-danger">${err.response?.data?.message || 'Erro'}</div>`;
+    }
+}
+
+async function saveQuery(){
+    const sql = document.getElementById('query_sql').value.trim();
+    const name = document.getElementById('query_name').value.trim();
+    if(!sql || !name){ alert('SQL e nome obrigatórios'); return; }
+    
+    try {
+        await axios.post('/api/query/save', { name, sql }, { headers: { Authorization: `Bearer ${token}` }});
+        document.getElementById('query-status').innerHTML = `<div class="alert alert-success">Query salva!</div>`;
+        loadSavedQueries();
+    } catch(err) {
+        document.getElementById('query-status').innerHTML = `<div class="alert alert-danger">${err.response?.data?.message || 'Erro'}</div>`;
+    }
+}
+
+async function deleteQuery(name){
+    if(!confirm('Deletar?')) return;
+    try {
+        await axios.post('/api/query/delete', { name }, { headers: { Authorization: `Bearer ${token}` }});
+        loadSavedQueries();
+    } catch(err) {
+        alert('Erro: ' + (err.response?.data?.message || 'Erro'));
+    }
+}
+
+function clearQuery(){
+    document.getElementById('query_sql').value = '';
+    document.getElementById('query_name').value = '';
+    document.getElementById('query-status').innerHTML = '';
+    document.getElementById('query-results').innerHTML = '<p class="text-muted">Nenhuma query executada</p>';
+}
+
+function displayResults(columns, data){
+    if(!columns || columns.length === 0){
+        document.getElementById('query-results').innerHTML = '<p>Sem resultados</p>';
+        return;
+    }
+    
+    let html = '<table class="table table-striped"><thead class="table-dark"><tr>';
+    for(let col of columns) html += `<th>${col}</th>`;
+    html += '</tr></thead><tbody>';
+    
+    for(let row of data){
+        html += '<tr>';
+        for(let col of columns){
+            const val = row[col] !== null && row[col] !== undefined ? row[col] : 'NULL';
+            html += `<td>${val}</td>`;
+        }
+        html += '</tr>';
+    }
+    html += '</tbody></table>';
+    document.getElementById('query-results').innerHTML = html;
+}
+
+async function loadSavedQueries(){
+    try {
+        const res = await axios.get('/api/query/list', { headers: { Authorization: `Bearer ${token}` }});
+        const queries = res.data.queries || [];
+        
+        if(queries.length === 0){
+            document.getElementById('saved-queries-list').innerHTML = '<p class="text-muted">Nenhuma</p>';
+            return;
+        }
+        
+        let html = '<div class="list-group">';
+        for(let q of queries){
+            html += `<div class="list-group-item"><h6>${q.name}</h6><code>${q.sql.substring(0,80)}</code>
+            <button class="btn btn-sm btn-info" onclick="document.getElementById('query_sql').value='${q.sql.replace(/'/g,"\\'").replace(/\n/g,'\\n')}'; document.getElementById('query_name').value='${q.name.replace(/'/g, "\\'")}'">Carregar</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteQuery('${q.name.replace(/'/g, "\\'")}'">Deletar</button></div>`;
+        }
+        html += '</div>';
+        document.getElementById('saved-queries-list').innerHTML = html;
+    } catch(err) {
+        console.error('Erro:', err);
+    }
+}
+
+async function uploadFile(){
+    const fileInput = document.getElementById('fileInput');
+    const file = fileInput.files[0];
+    if(!file){ alert('Selecione arquivo'); return; }
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+        document.getElementById('upload-status').innerHTML = '<div class="alert alert-info">Enviando...</div>';
+        const res = await axios.post('/api/upload', formData, {
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' }
+        });
+        document.getElementById('upload-status').innerHTML = `<div class="alert alert-success">Enviado!</div>`;
+        fileInput.value = '';
+        loadUploadedFiles();
+    } catch(err) {
+        document.getElementById('upload-status').innerHTML = `<div class="alert alert-danger">${err.response?.data?.message || 'Erro'}</div>`;
+    }
+}
+
+async function loadUploadedFiles(){
+    try {
+        const res = await axios.get('/api/uploads/list', { headers: { Authorization: `Bearer ${token}` }});
+        const files = res.data.files || [];
+        
+        let html = '';
+        if(files.length === 0){
+            html = '<p class="text-muted">Nenhuma imagem</p>';
+        } else {
+            for(let f of files){
+                html += `<div class="col-md-3 mb-3"><div class="card"><img src="${f.url}" style="height:200px;object-fit:cover;">
+                <div class="card-body"><small>${f.filename}</small>
+                <button class="btn btn-sm btn-danger w-100 mt-2" onclick="deleteUploadedFile('${f.filename}')">Deletar</button></div></div></div>`;
+            }
+        }
+        document.getElementById('upload-list').innerHTML = html;
+    } catch(err) {
+        console.error('Erro:', err);
+    }
+}
+
+async function deleteUploadedFile(filename){
+    if(!confirm('Deletar?')) return;
+    try {
+        await axios.post('/api/uploads/delete', { filename }, { headers: { Authorization: `Bearer ${token}` }});
+        loadUploadedFiles();
+    } catch(err) {
+        alert('Erro: ' + err.response?.data?.message);
+    }
+}
+
+async function resetAdminPassword(){
+    try {
+        await axios.post('/api/admin/reset_admin_password', {}, { headers: { Authorization: `Bearer ${token}` }});
+        alert('Redefinido');
+    } catch(err) {
+        alert('Erro: ' + err.response?.data?.message);
+    }
+}
+
+async function createUser(){
+    const username = document.getElementById('newUser').value;
+    if(!username){ alert('Digite nome'); return; }
+    try {
+        await axios.post('/api/admin/create_user', { username }, { headers: { Authorization: `Bearer ${token}` }});
+        alert('Usuário criado');
+        document.getElementById('newUser').value = '';
+    } catch(err) {
+        alert('Erro: ' + err.response?.data?.message);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+    console.log('DOM carregado');
+    loadSavedQueries();
+    loadUploadedFiles();
+});
+</script>
+</body>
+</html>
